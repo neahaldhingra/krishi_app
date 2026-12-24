@@ -19,11 +19,11 @@ function cleanProfile(value: unknown): Profile {
 function cleanSoilReport(value: unknown): Profile {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const source = value as Record<string, unknown>;
+  const allowed = ["n", "p", "k", "s", "zn", "fe", "cu", "mn", "b", "ph", "ec", "oc"];
   return Object.fromEntries(
-    Object.entries(source)
-      .filter(([, item]) => typeof item === "string" || typeof item === "number")
-      .slice(0, 24)
-      .map(([key, item]) => [key.slice(0, 40), String(item).trim().slice(0, 100)])
+    allowed
+      .filter((key) => typeof source[key] === "string" || typeof source[key] === "number")
+      .map((key) => [key, String(source[key]).trim().slice(0, 100)])
   );
 }
 
