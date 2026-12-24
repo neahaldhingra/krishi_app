@@ -34,6 +34,48 @@ npm run dev
 
 Open http://localhost:3000. The UI can be explored without credentials; data-dependent operations display setup/access messages until real services are configured.
 
+## Official public-source route (without a Data.gov.in API key)
+
+A Data.gov.in API key is not required for the following official-source discovery path. The source manifest tracks these separately; the records remain pending until their actual files/responses are extracted and validated.
+
+### Crop-production history
+
+- Primary alternative: DES Area, Production and Yield district query report: https://data.desagri.gov.in/website/apy-query-report-web
+- The public report interface exposes state, district, crop, season, year range and report-format filters. Generate each required report from the official interface and download its actual output. The query page is not itself a bulk API, so do not claim nationwide extraction until all intended filters/pages have been covered.
+- Supplementary publication: Agricultural Statistics at a Glance 2024: https://desagri.gov.in/document-report-category/agriculture-statistics-at-a-glance/
+
+### Mandi / wholesale prices
+
+- Historical official source: Agricultural Prices in India 2025 (DES, 41st edition): https://www.desagri.gov.in/wp-content/uploads/2026/07/Agricultural-Prices-in-India-2025-PDF.pdf
+- The publication states that it contains all-India annual/monthly average wholesale-price trends and wholesale prices in important market centres for 2024 and 2025, released 25 June 2026. It is a PDF and its tables need extraction/validation before import; it is not a live daily mandi feed.
+- The Data.gov.in daily mandi API was not provisioned in the inspected API page. The daily CSV should be used only if the official resource download is accessible. No third-party replacement is configured.
+
+### IMD weather
+
+- Documented five-day state/district rainfall endpoint: https://api.imd.gov.in/api/v1/state_district_rainfall_forecast
+- API documentation: https://api.imd.gov.in/public/api_reference.html
+- The weather route now attempts this documented endpoint by default when `IMD_API_BASE_URL` is empty. It filters the response to the farmer's requested state and district and stores only matching results. If IMD refuses the request or returns an unexpected schema, the route reports the issue; it does not use a substitute provider.
+- IMD also publishes district/block Agromet bulletins at https://mausam.imd.gov.in/responsive/agromet_adv_ser_district_past_en.php. Bulletins must be matched by issue date and district; old bulletins must not be presented as current advice.
+
+### Scheme references
+
+- PM-KISAN: https://pmkisan.gov.in/ and its operational-guideline PDF revised 29 March 2020: https://pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines%28English%29.pdf. Because this PDF is dated, check all later amendments and the live portal before using it for current eligibility.
+- PMFBY: https://pmfby.gov.in/downloads. The official portal lists 2023 operational guidelines. Use the current document and the relevant state/season notification; older 2018/2020 PDFs may be superseded.
+- Beneficiary-count datasets do not establish any individual farmer's eligibility.
+
+### Soil Health Card
+
+- The official portal's 12 soil parameters are documented in its FAQ: https://soilhealth.dac.gov.in/files/FAQ_Final_English.pdf
+- No unrestricted public bulk API for individual soil-test records has been verified. The app accepts farmer-provided Soil Health Card values; it does not infer them from district averages.
+
+### Extraction and verification status
+
+- Adding a URL or API endpoint to the source manifest does not mean records have been downloaded.
+- The DES price PDF has been identified and inspected at the document/table level, but its PDF bytes have not yet been imported into the project or database.
+- The DES APY page is an interactive query interface; exports need to be generated for the selected state/district/crop/season/year scope.
+- The IMD endpoint is wired for a live test by the deployed app; access and response schema remain pending until a successful location-matched request is recorded.
+- Supabase schema is connected, but these new source rows and any data records still need import. No dataset is marked verified until record counts, columns, dates, missingness and provenance are validated.
+
 ## Configure Supabase
 
 1. Create a Supabase project.
