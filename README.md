@@ -1,6 +1,6 @@
 # KisanSaathi — AI Farmer Advisory Chatbot
 
-KisanSaathi is a student project that provides general agricultural guidance through a conversational web app. The active app does **not** require Data.gov.in, IMD, Supabase, or any other government API connection.
+KisanSaathi is a student project that provides general agricultural guidance through a conversational web app. The active application works in **built-in guidance mode without any API key, government API, or database connection**.
 
 ## What the app can help with
 
@@ -10,29 +10,33 @@ KisanSaathi is a student project that provides general agricultural guidance thr
 - General explanations of farmer support schemes.
 - Help understanding and comparing mandi quotations supplied by the user.
 
+## How the chatbot works
+
+- Without an AI key, the app uses a built-in guidance responder for common crop, soil, irrigation, weather-planning, scheme and mandi topics. This is a limited set of prepared responses, not a fully generative AI model.
+- Optionally, an OpenAI API key can be configured to enable broader generative AI responses.
+- The assistant uses general knowledge and the farmer profile supplied in the chat.
+
 ## Important limitations
 
-- The assistant uses general AI knowledge and the farmer profile supplied in the chat.
-- It does not fetch live weather forecasts, rainfall alerts, current mandi prices, government records, or current scheme eligibility.
+- The app does not fetch live weather forecasts, rainfall alerts, current mandi prices, government records, or current scheme eligibility.
 - It must not invent current prices, forecasts, scheme benefits, deadlines, or official statistics.
 - Users should verify time-sensitive decisions with current local information and qualified agricultural experts.
-- Farm profile and soil values remain in the browser session; they are sent to the configured AI provider along with the user's question and are not saved in a KisanSaathi database.
+- Farm profile and soil values remain in the browser session; they are sent to the configured AI provider only when an OpenAI key is configured and the user sends a chat question. They are not saved in a KisanSaathi database.
 
 ## Run locally
 
 Requirements: Node.js 20.9+ and npm.
 
 ```powershell
-Copy-Item .env.example .env.local
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The built-in guidance mode works without creating a `.env.local` file.
 
-## Configure the AI assistant
+## Optional generative AI setup
 
-The chatbot requires an OpenAI API key. A ChatGPT website subscription does not automatically provide API access; API usage may require separate billing.
+A ChatGPT website subscription does not automatically provide API access. OpenAI API use may require a separate account setup and billing.
 
 1. Create or access an OpenAI API key through the OpenAI platform.
 2. Add `OPENAI_API_KEY` to `.env.local` for local development.
@@ -48,4 +52,4 @@ Connect this GitHub repository to Vercel. New commits to the connected productio
 
 ## Current mode
 
-The app is in **general AI guidance mode**. Government data ingestion scripts and older source-audit material may remain in the repository for reference, but the active user interface and chatbot do not depend on them.
+The active app does not depend on government data ingestion or the old Supabase setup. Older data-ingestion scripts and source-audit files may remain in the repository for reference, but they are not required by the active user interface or chatbot.
