@@ -3,8 +3,12 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
+const DEFAULT_IMD_ENDPOINT = "https://api.imd.gov.in/api/v1/state_district_rainfall_forecast";
+
 function normalize(value: unknown): string {
-  return typeof value === "string" ? value.trim().toLocaleLowerCase("en-IN") : "";
+  return typeof value === "string"
+    ? value.trim().toLocaleLowerCase("en-IN").replace(/[_-]+/g, " ").replace(/\\s+/g, " ")
+    : "";
 }
 
 function filterDistrictRecords(payload: unknown, state: string, district: string): { data: unknown; matched: number | null } {
@@ -47,15 +51,31 @@ export async function GET(request: NextRequest) {
     }, { status: 400 });
   }
 
-  const endpoint = process.env.IMD_API_BASE_URL;
-  if (!endpoint) {
+  const endpoint = process.env.IMD_API_BASE_URL?.trim() || DEFAULT_IMD_ENDPOINT;
+  let parsedEndpoint: URL;
+  try {
+    parsedEndpoint = new URL(endpoint);
+  } catch {
     return NextResponse.json({
       connected: false,
-      status: "access_pending",
-      message: "Register with the official IMD API portal, confirm access to the district rainfall forecast API, then configure its exact endpoint and any required authentication.",
-      source: "https://api.imd.gov.in/public/",
+      status: "invalid_endpoint",
+      message: "IMD_API_BASE_URL must be a valid HTTPS URL on api.imd.gov.in.",
+      source: "https://api.imd.gov.in/public/api_reference.html",
       requestedLocation: { state, district },
-    }, { status: 503 });
+    }, { status: 500 });
+  }
+  if (
+    parsedEndpoint.protocol !== "https:" ||
+    parsedEndpoint.hostname !== "api.imd.gov.in" ||
+    !parsedEndpoint.pathname.startsWith("/api/v1/")
+  ) {
+    return NextResponse.json({
+      connected: false,
+      status: "invalid_endpoint",
+      message: "For security, this route only permits documented IMD v1 API endpoints on api.imd.gov.in.",
+      source: "https://api.imd.gov.in/public/api_reference.html",
+      requestedLocation: { state, district },
+    }, { status: 400 });
   }
 
   try {
@@ -71,7 +91,9 @@ export async function GET(request: NextRequest) {
         connected: false,
         status: "upstream_error",
         upstreamStatus: response.status,
-        message: text.slice(0, 500),
+        message: response.status === 401 || response.status === 403
+          ? "IMD refused this API request. Check the current access, registration or authorization requirements in the official IMD API portal. No alternate weather source was used."
+          : text.slice(0, 500),
         source: endpoint,
         requestedLocation: { state, district },
       }, { status: 502 });
@@ -96,7 +118,7 @@ export async function GET(request: NextRequest) {
     let storageNote = "Supabase is not configured; this response is being returned live and has not been stored.";
 
     const db = getSupabaseAdmin();
-    if (db) {
+    if (db && filtered.matched && filtered.matched > 0) {
       const { error } = await db.from("weather_snapshots").insert({
         provider: "IMD",
         endpoint,
@@ -112,14 +134,16 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      connected: true,
+      connected: filtered.matched !== 0,
       status: filtered.matched === 0 ? "no_matching_district" : "connected",
       fetchedAt,
       source: endpoint,
       requestedLocation: { state, district },
       matchedRecords: filtered.matched,
       stored,
-      storageNote,
+      storageNote: filtered.matched === 0
+        ? "No matching state/district record was returned; nothing was stored."
+        : storageNote,
       data: filtered.data,
     });
   } catch (error) {
