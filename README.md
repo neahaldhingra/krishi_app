@@ -50,6 +50,32 @@ A Data.gov.in API key is not required for the following official-source discover
 - The publication states that it contains all-India annual/monthly average wholesale-price trends and wholesale prices in important market centres for 2024 and 2025, released 25 June 2026. It is a PDF and its tables need extraction/validation before import; it is not a live daily mandi feed.
 - The Data.gov.in daily mandi API was not provisioned in the inspected API page. The daily CSV should be used only if the official resource download is accessible. No third-party replacement is configured.
 
+### Extracting official DES / PMFBY / PM-KISAN PDF tables without manual copying
+
+The helper `scripts/extract_official_pdf.py` extracts every PDF page's text to `page_text.jsonl` and every detected table row to `records.jsonl`. It preserves raw cell order, page/table/row coordinates, and a SHA-256 hash of the source PDF. It does not infer headers or units, drop repeated headers, deduplicate values, or mark a dataset verified.
+
+Install the ingestion dependencies:
+
+```powershell
+py -m pip install -r requirements-ingestion.txt
+```
+
+Download the official DES PDF from the source page into a local folder, for example `data/source-files/Agricultural-Prices-in-India-2025.pdf`, then run:
+
+```powershell
+py scripts/extract_official_pdf.py data/source-files/Agricultural-Prices-in-India-2025.pdf --slug des-agricultural-prices-2025 --title "Agricultural Prices in India 2025 (41st edition)" --provider "Agricultural Marketing Division, Department of Agriculture and Farmers Welfare" --source-url "https://www.desagri.gov.in/wp-content/uploads/2026/07/Agricultural-Prices-in-India-2025-PDF.pdf" --published-on 2026-06-25
+```
+
+The script creates a run folder under `data/raw/des-agricultural-prices-2025/<run-id>/`. Inspect the manifest, raw table rows, page text, and original PDF. Then run a dry-run import:
+
+```powershell
+py scripts/ingest_jsonl_to_supabase.py data/raw/des-agricultural-prices-2025/<run-id>
+```
+
+Do not use `--commit` until the extracted table coverage, commodity names, centre/state labels, units, year/month headers, and missing cells have been reviewed. The imported raw rows remain `extracted`, not `verified`. PDF page rows are not daily mandi quotes and must be labelled as historical/periodic wholesale prices.
+
+For the crop module, DES's APY query interface is interactive. Select the required state/district/crop/season/year range and choose an available report format. Save the official CSV/XLS export and use `scripts/ingest_official_csv.py` for a dry run. Because the form is parameterized, a single exported report is only that selected scope; do not describe it as a complete nationwide dataset.
+
 ### IMD weather
 
 - Documented five-day state/district rainfall endpoint: https://api.imd.gov.in/api/v1/state_district_rainfall_forecast
