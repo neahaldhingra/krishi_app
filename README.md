@@ -44,6 +44,19 @@ A Data.gov.in API key is not required for the following official-source discover
 - The public report interface exposes state, district, crop, season, year range and report-format filters. Generate each required report from the official interface and download its actual output. The query page is not itself a bulk API, so do not claim nationwide extraction until all intended filters/pages have been covered.
 - Supplementary publication: Agricultural Statistics at a Glance 2024: https://desagri.gov.in/document-report-category/agriculture-statistics-at-a-glance/
 
+### Official district crop-context source: ICAR-CRIDA
+
+- Crop Contingency Plan portal: https://icar-crida.res.in/ccp.html
+- District-level resource characterization: https://www.icar-crida.res.in/Resource_Characterization.html
+- The portal exposes district agriculture profiles, agro-climatic/ecological zones, major soils, land-use patterns, irrigation, field crops/horticulture, production/productivity, sowing windows and contingency strategies for delayed monsoon, drought, excess rain/flood and crop stages.
+- CRIDA reports district contingency plans for 648 districts, with 502 updated by 2021. The date on each district plan must be checked; older plans are contextual guidance, not current weather advice or a universal crop suitability rating. No plan is marked current without checking its own issue date.
+
+### Official public mandi-price dashboard: e-NAM
+
+- Public trade details page: https://enam.gov.in/dashboard/trade-data
+- The page exposes State, APMC, Commodity, From date and To date filters, with columns for minimum/modal/maximum price, commodity arrivals, commodity traded, unit and date.
+- The public page is an interactive dashboard. A bulk API or downloadable complete export has not been verified. It remains a source candidate until a lawful public export/API is available. It is not silently substituted for the DES historical price publication.
+
 ### Mandi / wholesale prices
 
 - Historical official source: Agricultural Prices in India 2025 (DES, 41st edition): https://www.desagri.gov.in/wp-content/uploads/2026/07/Agricultural-Prices-in-India-2025-PDF.pdf
