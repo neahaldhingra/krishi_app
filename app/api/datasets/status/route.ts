@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { sourceManifest } from "@/lib/source-manifest";
+import { getSupabaseAdmin } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const db = getSupabaseAdmin();
+  let dbConnected = false;
+  const ingested: Record<string, string> = {};
+
+  if (db) {
+    const { data, error } = await db.from("data_sources").select("slug,status,extracted_at");
+    if (!error) {
+      dbConnected = true;
+      for (const row of data ?? []) ingested[row.slug] = row.status;
+    }
+  }
+
+  const datasets = sourceManifest.map((source) => ({
+    ...source,
+    databaseStatus: ingested[source.slug] ?? "not_ingested",
+  }));
+
+  return NextResponse.json({
+    generatedAt: new Date().toISOString(),
+    database: dbConnected ? "connected" : "not_configured_or_unavailable",
+    dataGovApiKeyConfigured: Boolean(process.env.DATA_GOV_API_KEY),
+    imdEndpointConfigured: Boolean(process.env.IMD_API_BASE_URL),
+    imdAuthConfigured: Boolean(process.env.IMD_AUTH_HEADER_NAME && process.env.IMD_AUTH_HEADER_VALUE),
+    openAiConfigured: Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL),
+    datasets,
+  });
+}
