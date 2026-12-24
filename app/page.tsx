@@ -24,6 +24,7 @@ export default function Home() {
   const [tab, setTab] = useState<Tab>("overview");
   const [status, setStatus] = useState<DatasetStatus | null>(null);
   const [profile, setProfile] = useState({ state: "", district: "", land: "", soil: "", irrigation: "", season: "", crop: "" });
+  const [profileMessage, setProfileMessage] = useState("");
   const [message, setMessage] = useState("");
   const [chat, setChat] = useState<{ role: "assistant" | "user"; content: string }[]>([
     { role: "assistant", content: "Namaste! I’m KisanSaathi. Ask me about crops, soil, irrigation, farming practices, schemes, weather preparedness, or markets. I use general agricultural knowledge and the farm details you provide; I do not have live weather forecasts or current mandi prices." },
@@ -33,6 +34,26 @@ export default function Home() {
   const [soilMessage, setSoilMessage] = useState("");
 
   useEffect(() => {
+    try {
+      const savedProfile = window.localStorage.getItem("kisansathi-farmer-profile");
+      if (savedProfile) {
+        const parsed = JSON.parse(savedProfile) as Record<string, unknown>;
+        setProfile((current) => ({
+          ...current,
+          state: typeof parsed.state === "string" ? parsed.state : current.state,
+          district: typeof parsed.district === "string" ? parsed.district : current.district,
+          land: typeof parsed.land === "string" ? parsed.land : current.land,
+          soil: typeof parsed.soil === "string" ? parsed.soil : current.soil,
+          irrigation: typeof parsed.irrigation === "string" ? parsed.irrigation : current.irrigation,
+          season: typeof parsed.season === "string" ? parsed.season : current.season,
+          crop: typeof parsed.crop === "string" ? parsed.crop : current.crop,
+        }));
+        setProfileMessage("Your saved farm profile was loaded from this browser.");
+      }
+    } catch {
+      setProfileMessage("Saved profile could not be read in this browser.");
+    }
+
     fetch("/api/datasets/status", { cache: "no-store" }).then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
   }, []);
 
@@ -58,6 +79,15 @@ export default function Home() {
   function saveSoil() {
     // Soil values stay in this browser session and are sent only with the user's chat question.
     setSoilMessage("Your soil values are ready to use in this browser session. They have not been saved to a database.");
+  }
+
+  function saveProfile() {
+    try {
+      window.localStorage.setItem("kisansathi-farmer-profile", JSON.stringify(profile));
+      setProfileMessage("Farm profile saved on this device. It will be available when you reopen this website in this browser.");
+    } catch {
+      setProfileMessage("The browser could not save your profile. Check its storage settings and try again.");
+    }
   }
 
   function updateProfile(key: keyof typeof profile, value: string) {
@@ -100,7 +130,7 @@ export default function Home() {
               <label>Irrigation<select value={profile.irrigation} onChange={(e) => updateProfile("irrigation", e.target.value)}><option value="">Select availability</option><option>Rainfed</option><option>Canal</option><option>Borewell / tubewell</option><option>Mixed sources</option><option>Other</option></select></label>
               <label>Growing season<select value={profile.season} onChange={(e) => updateProfile("season", e.target.value)}><option value="">Select season</option><option>Kharif</option><option>Rabi</option><option>Zaid</option><option>Not sure</option></select></label>
               <label className="wide-field">Crop category or crop being considered<input value={profile.crop} onChange={(e) => updateProfile("crop", e.target.value)} placeholder="e.g. cereals, pulses, or a specific crop" /></label>
-            </div><div className="profile-foot"><span>Profile stays in this browser session unless a connected database is configured.</span><button className="secondary-button" onClick={() => setTab("soil")}>Add soil test →</button></div></div>
+            </div><div className="profile-foot"><span aria-live="polite">{profileMessage || "Your profile is saved only in this browser when you click Save farm profile."}</span><div className="profile-actions"><button className="primary-button" onClick={saveProfile}>Save farm profile</button><button className="secondary-button" onClick={() => setTab("soil")}>Add soil test →</button></div></div></div>
 
             <div className="section-heading"><div><h2>Advisory modules</h2><p>Ask the AI assistant for general guidance in each area.</p></div><span className="quiet-tag">STEP 02 · INSIGHTS</span></div>
             <div className="module-grid">
