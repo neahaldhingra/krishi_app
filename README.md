@@ -1,1 +1,134 @@
-# krishi_app
+# Kisan Saathi — Farmer Advisory Chatbot
+
+A new Next.js starter for a farmer-facing advisory chatbot. The interface is built around farmer profile capture, soil-test inputs, crop guidance, government scheme awareness, weather, mandi prices, and a single conversational advisory panel.
+
+**Important data integrity rule:** this project does not ship with fabricated crop, scheme, weather, or mandi records. Government datasets that are not yet accessible are labelled as pending. The uploaded historical CSV is retained in `data/staging/` but is marked `provenance_unverified`; it is not treated as official government data or a live forecast.
+
+## Current implementation status
+
+- Frontend: initial responsive UI implemented.
+- Backend: API route scaffolding implemented for source status, dataset access, farmer-submitted soil values, weather provider connection, and the AI advisory.
+- Database: SQL migration supplied; not applied because no Supabase project/credentials have been provided.
+- Official data: source manifest supplied; no external government records are represented as successfully downloaded or integrated.
+- Deployment: not deployed. No Vercel project has been created or authorized.
+
+## Start locally
+
+Requirements: Node.js 20.9+ and npm.
+
+PowerShell (Windows):
+
+```powershell
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+macOS/Linux:
+
+```bash
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The UI can be explored without credentials; data-dependent operations display setup/access messages until real services are configured.
+
+## Configure Supabase
+
+1. Create a Supabase project.
+2. Open its SQL Editor and run `supabase/migrations/001_initial_schema.sql`.
+3. Copy the Project URL, server-side service-role key, and PostgreSQL connection string into `.env.local`.
+4. Keep `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` server-side only. Never prefix them with `NEXT_PUBLIC_` or commit `.env.local`.
+
+The schema separates `data_sources` (provenance/metadata) from `source_records` (original raw JSON plus optional canonical `normalized_json`). `soil_reports` is prepared for future use after private farmer authentication and per-user access controls are enabled; cloud saving is disabled in this starter. `weather_snapshots` stores dated, source-labelled forecast/observation snapshots.
+
+## Official data access prerequisites
+
+### data.gov.in
+
+- Register/sign in at https://data.gov.in/, open the account/profile page and generate an API key. The official help also says registered users can submit an API request for a resource.
+- Confirm that each selected resource has a working API or a real downloadable file. Do not assume every catalogue record has an API; the primary mandi resource's API detail page was reported as not provisioned during the audit. Use the official resource/API details page's Request API action when available.
+- The current catalogue pages observed during the audit display a sandbox/testing disclaimer. Verify that the download/API is from the intended live resource and validate it with the publishing department before production use.
+- Never guess resource UUIDs. Use the exact ID shown on the individual official resource/API page.
+- The ingestion script separates local extraction from database integration. By default it saves raw page JSON, a deduplicated JSONL file, and a manifest under `data/raw/<slug>/<run-id>/`. Supabase is not required for this extraction stage.
+
+Example after generating an API key and confirming the exact resource UUID:
+
+```bash
+python -m pip install -r requirements-ingestion.txt
+python scripts/ingest_data_gov.py \
+  --resource-id '<official-resource-uuid>' \
+  --slug 'crop-production' \
+  --source-url '<canonical-data.gov.in-resource-url>' \
+  --title 'Official dataset title' \
+  --provider 'Publishing ministry/department'
+```
+
+The command above saves the complete paginated extraction locally. To also insert records into Supabase, configure `DATABASE_URL`, apply the migration, and append `--commit-db`. The script supports up to 10,000 records per page, preserves raw API responses, removes duplicate rows from the JSONL/DB record set while reporting their count, and stops based on the provider's total or a short final page. If no key or resource API is available, it reports the access error and does not substitute another source.
+
+After inspecting exact API/CSV headers, create a mapping JSON whose canonical keys (for example `state`, `district`, `crop`, `season`) map to exact source header strings. Run `scripts/normalize_records.py --slug '<dataset-slug>' --mapping mapping.json`. This writes a separate `normalized_json` field while preserving `record_json`. A dataset remains `extracted` until a person verifies source, coverage, field meanings, dates, units and missingness.
+
+Run the preflight checks after editing `.env.local`:
+
+```bash
+python scripts/preflight.py
+python scripts/preflight.py --data-gov-resource-id '<official-resource-uuid>'
+python scripts/preflight.py --test-imd
+```
+
+The preflight checks configuration without printing secrets. It can make a one-record Data.gov.in test request and test the exact IMD endpoint configured in the environment. If data was extracted locally before Supabase existed, first dry-run the saved export, then commit it after Supabase is configured and the migration is applied:
+
+```bash
+python scripts/ingest_jsonl_to_supabase.py data/raw/<slug>/<run-id>
+python scripts/ingest_jsonl_to_supabase.py data/raw/<slug>/<run-id> --commit
+```
+
+The weather route expects `IMD_API_BASE_URL` to be the exact approved district-forecast endpoint (or another endpoint whose response schema is compatible). It requires `state` and `district` query parameters, filters the response to that location, and stores a dated snapshot when Supabase is configured. It deliberately does not return a full unfiltered response when it cannot identify the requested district.
+
+### IMD
+
+- Start with the official API Management Platform: https://api.imd.gov.in/public/ . It exposes account registration/login and an API exploration link.
+- Review endpoints and fields at https://api.imd.gov.in/public/api_reference.html. The current reference lists city 7-day forecasts, district rainfall forecasts for 5 days, current weather, warnings and Agromet Advisory.
+- Register and confirm the access method for the API you select. Determine whether that endpoint needs a token/header, subscription or network allowlisting from the authenticated portal or IMD support.
+- The public API reference inspected for this project does not state a blanket IP-whitelisting requirement. The app therefore does not enforce one and does not recommend buying a fixed-IP hosting plan unless IMD confirms it is required for the chosen endpoint.
+- Put the exact endpoint in `IMD_API_BASE_URL`. Set `IMD_AUTH_HEADER_NAME` and `IMD_AUTH_HEADER_VALUE` only if the IMD portal documents that exact auth method. `IMD_API_TEST_URL` can be used for a separate connectivity test. Do not use mock forecasts or substitute third-party weather data.
+
+### Soil Health Card
+
+- The official Soil Health Card documentation specifies 12 parameters: N, P, K, S, Zn, Fe, Cu, Mn, B, pH, electrical conductivity (EC), and organic carbon (OC).
+- No unrestricted bulk API for individual farm soil-test records has been verified in this source audit.
+- The official public Soil Health Card support material describes account- and role-based laboratory/administrative workflows and farmer-specific test reports. Those workflows are not a public bulk-data API.
+- The current UI accepts values manually entered from a farmer's Soil Health Card; PDF/image upload is not implemented yet. It never infers an individual soil test from a district average. Cloud storage of personal soil reports should remain disabled until farmer authentication, consent, and row-level access controls are configured.
+
+### Scheme eligibility
+
+- PM-KISAN beneficiary counts and PMFBY statistics are not the same as a complete eligibility rulebook.
+- Use official scheme guidelines/FAQs as separately cited reference documents. Keep scheme name, source URL, jurisdiction, applicable dates, eligibility conditions, exclusions, benefit, and application steps with each scheme record.
+- The two supplied AgriFarming and Krishi Jagran pages are editorial articles, not government datasets. They may be used only as clearly attributed general background.
+
+## Uploaded CSV
+
+`data/staging/Custom_Crops_yield_Historical_Dataset.csv` is extracted from the user's ZIP. Audit summary:
+
+- 50,765 rows; 20 columns.
+- Years 1966–2017; 20 states; 311 district labels.
+- Four crop labels: rice, maize, chickpea, cotton.
+- 0 missing cells; 0 exact duplicate rows; 0 duplicate `(Dist Code, Year, Crop)` keys.
+- Publisher, original URL, methods, and version are unknown. Some environmental columns have only a few distinct values. Old state/district boundaries may not match current boundaries.
+
+It remains `provenance_unverified`. Do not promote it to official data, current district-level suitability, or weather forecasting without source documentation and validation.
+
+## Data audit and provenance
+
+See `docs/DATA_AUDIT.md` and `lib/source-manifest.ts`. The manifest stores source URL, publisher, publication/update dates where known, frequency, known fields, access status, and limitations. Update it only from evidence returned by the official source.
+
+## Vercel deployment from scratch
+
+1. Create a GitHub repository and push this project (do not commit `.env.local`, API keys, or service-role credentials).
+2. Sign in to https://vercel.com/ and select **Add New → Project**; import the GitHub repository.
+3. Add the environment variables from `.env.example` in Vercel Project Settings → Environment Variables.
+4. Deploy and test `/api/health` and `/api/datasets/status`.
+5. Complete the approved data access and database setup before enabling data-backed recommendations.
+
+This repository has not been connected to a Vercel account, and no live deployment exists yet. The user must authorize GitHub/Vercel and create or select their Supabase project.
