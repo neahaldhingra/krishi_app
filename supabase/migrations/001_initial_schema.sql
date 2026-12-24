@@ -94,3 +94,15 @@ alter table public.data_sources enable row level security;
 alter table public.source_records enable row level security;
 alter table public.soil_reports enable row level security;
 alter table public.weather_snapshots enable row level security;
+
+-- The application uses the Supabase service-role client only from server-side
+-- Next.js routes. Grant that role access explicitly instead of automatically
+-- exposing every new public table to anon/authenticated API roles.
+grant all privileges on table
+  public.data_sources,
+  public.source_records,
+  public.soil_reports,
+  public.weather_snapshots
+to service_role;
+
+grant usage, select on all sequences in schema public to service_role;
